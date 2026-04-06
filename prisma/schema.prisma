@@ -1,0 +1,311 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  passwordHash       String
+  role               String    @default("operator")
+  active             Boolean   @default(true)
+  failedAttempts     Int       @default(0)
+  lockedAt           DateTime?
+  mustChangePassword Boolean   @default(false)
+  resetToken         String?   @unique
+  resetTokenExpiry   DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model Vehicle {
+  id           String    @id @default(cuid())
+  plaka        String    @unique
+  marka        String
+  model        String
+  modelYili    Int
+  yakitTipi    String
+  vitesTipi    String
+  renk         String
+  sasiNo       String?   @unique
+  motorNo      String?
+  ruhsatNo     String?
+  km           Int       @default(0)
+  durum        String    @default("musait")
+  grup         String?
+  gunlukFiyat  Float     @default(0)
+  sigortaBitis DateTime?
+  muayeneBitis DateTime?
+  kaskoVade    DateTime?
+  lastikTipi   String?   // kis | yaz | dort_mevsim
+  lastikDegisimTarihi DateTime?
+  lastikKm     Int?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  contracts    Contract[]
+  maintenances Maintenance[]
+  damages      Damage[]
+  expenses     Expense[]
+  hgsCezalar   HgsCeza[]
+  locations    VehicleLocation[]
+
+  @@index([durum])
+  @@index([marka, model])
+}
+
+model Customer {
+  id           String    @id @default(cuid())
+  tip          String
+  ad           String?
+  soyad        String?
+  tcKimlik     String?   @unique
+  dogumTarihi  DateTime?
+  ehliyetNo    String?
+  ehliyetTarihi DateTime?
+  firmaAdi     String?
+  vergiNo      String?   @unique
+  vergiDairesi String?
+  yetkiliAd    String?
+  telefon      String
+  telefon2     String?
+  email        String?
+  adres        String?
+  il           String?
+  ilce         String?
+  notes        String?
+  aktif        Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  contracts    Contract[]
+  payments     Payment[]
+  cariHesap    CariHesap[]
+  smsLogs      SmsLog[]
+}
+
+model Contract {
+  id              String    @id @default(cuid())
+  sozlesmeNo      String    @unique
+  vehicleId       String
+  customerId      String
+  tip             String    @default("gunluk")
+  baslangicTarihi DateTime
+  bitisTarihi     DateTime
+  teslimKm        Int
+  iadeTarihi      DateTime?
+  iadeKm          Int?
+  gunlukFiyat     Float
+  toplamTutar     Float
+  depozito        Float     @default(0)
+  indirim         Float     @default(0)
+  durum           String    @default("aktif")
+  teslimNotu      String?
+  iadeNotu        String?
+  ekSurucu        String?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vehicle         Vehicle   @relation(fields: [vehicleId], references: [id])
+  customer        Customer  @relation(fields: [customerId], references: [id])
+  payments        Payment[]
+  damages         Damage[]
+
+  @@index([durum])
+  @@index([baslangicTarihi])
+  @@index([bitisTarihi])
+  @@index([vehicleId])
+  @@index([customerId])
+}
+
+model Payment {
+  id           String    @id @default(cuid())
+  contractId   String?
+  customerId   String
+  tip          String
+  tutar        Float
+  odemeYontemi String
+  odemeTarihi  DateTime
+  aciklama     String?
+  makbuzNo     String?
+  createdAt    DateTime  @default(now())
+
+  contract     Contract? @relation(fields: [contractId], references: [id])
+  customer     Customer  @relation(fields: [customerId], references: [id])
+
+  @@index([odemeTarihi])
+  @@index([customerId])
+  @@index([contractId])
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  vehicleId String?
+  kategori  String
+  tutar     Float
+  tarih     DateTime
+  aciklama  String?
+  belgeNo   String?
+  createdAt DateTime @default(now())
+
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id])
+
+  @@index([tarih])
+  @@index([vehicleId])
+}
+
+model CariHesap {
+  id          String   @id @default(cuid())
+  customerId  String
+  tip         String
+  tutar       Float
+  tarih       DateTime
+  aciklama    String?
+  referansId  String?
+  referansTip String?
+  createdAt   DateTime @default(now())
+
+  customer    Customer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId])
+}
+
+model Maintenance {
+  id        String    @id @default(cuid())
+  vehicleId String
+  tip       String
+  aciklama  String
+  baslangic DateTime
+  bitis     DateTime?
+  km        Int?
+  maliyet   Float     @default(0)
+  servis    String?
+  durum     String    @default("devam")
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  vehicle   Vehicle   @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId])
+}
+
+model Damage {
+  id         String    @id @default(cuid())
+  vehicleId  String
+  contractId String?
+  tarih      DateTime
+  aciklama   String
+  konum      String?
+  siddet     String    @default("hafif")
+  maliyet    Float     @default(0)
+  sigortaKapsaminda Boolean @default(false)
+  durum      String    @default("acik")
+  notes      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  vehicle    Vehicle   @relation(fields: [vehicleId], references: [id])
+  contract   Contract? @relation(fields: [contractId], references: [id])
+
+  @@index([vehicleId])
+  @@index([contractId])
+}
+
+model SmsTemplate {
+  id        String   @id @default(cuid())
+  ad        String
+  icerik    String
+  kategori  String   @default("genel")
+  aktif     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  smsLogs   SmsLog[]
+  autoRules SmsAutoRule[]
+}
+
+model SmsLog {
+  id             String    @id @default(cuid())
+  templateId     String?
+  customerId     String?
+  telefon        String
+  mesaj          String
+  durum          String    @default("bekliyor")
+  tip            String    @default("manuel")
+  hataMesaji     String?
+  gonderimZamani DateTime?
+  autoRuleId     String?
+  referansId     String?
+  referansTip    String?
+  createdAt      DateTime  @default(now())
+
+  template  SmsTemplate? @relation(fields: [templateId], references: [id])
+  customer  Customer?    @relation(fields: [customerId], references: [id])
+  autoRule  SmsAutoRule? @relation(fields: [autoRuleId], references: [id])
+
+  @@index([durum])
+  @@index([customerId])
+  @@index([createdAt])
+}
+
+model SmsAutoRule {
+  id          String   @id @default(cuid())
+  ad          String
+  tetikleyici String
+  gunOnce     Int      @default(3)
+  templateId  String
+  aktif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  template SmsTemplate @relation(fields: [templateId], references: [id])
+  smsLogs  SmsLog[]
+
+  @@index([tetikleyici])
+  @@index([aktif])
+}
+
+model HgsCeza {
+  id            String    @id @default(cuid())
+  vehicleId     String
+  gecisNoktasi  String
+  gecisTarihi   DateTime
+  tutar         Float
+  cezaTutari    Float     @default(0)
+  durum         String    @default("odenmemis") // odenmemis, odendi, itiraz
+  odemeTarihi   DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  vehicle       Vehicle   @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId])
+  @@index([durum])
+  @@index([gecisTarihi])
+}
+
+model VehicleLocation {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  enlem       Float
+  boylam      Float
+  hiz         Float    @default(0)
+  yon         Float    @default(0)
+  adres       String?
+  motor       Boolean  @default(false)
+  kayitZamani DateTime @default(now())
+
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId])
+  @@index([kayitZamani])
+}
